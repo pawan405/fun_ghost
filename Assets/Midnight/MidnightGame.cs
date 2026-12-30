@@ -11,4 +11,5 @@ public partial class MidnightGame : MonoBehaviour
     [SerializeField] bool practice;
     public Transform authoredSeal;
     public Transform authoredExit;
+    public Transform[] authoredHideSpots;
 }

@@ -11,107 +11,13 @@ using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
-public static class MidnightWingBuilder
+public static partial class MidnightWingBuilder
 {
     const string AssetFolder = "Assets/Midnight/WingAssets";
-    const float Cell = 2f;
+    const int WingCount = 5;
 
     static readonly string[] OldRoots = { "East Bedrooms", "West Library", "Boiler Works", "Portrait Walk", "Chapel of Hours" };
     static readonly string[] WingNames = { "Ashen Nursery", "Black Archive", "Flooded Circuit", "Hall of Echoes", "Final Toll" };
-    static readonly string[] PropNames = { "Nursery toy chest", "Archive reading stand", "Pump housing", "Portrait pedestal", "Bell supports" };
-    static readonly string[][] Maps =
-    {
-        new[]
-        {
-            "#################",
-            "#...#.......#...#",
-            "#.N.#..N.N..#.N.#",
-            "#...............#",
-            "###..###.###..###",
-            "#...##.....##...#",
-            "#.N.#..N.N..#.N.#",
-            "#...#...K...#...#",
-            "#...##.....##...#",
-            "#...............#",
-            "#..##..###..##..#",
-            "#.N.#.......#.N.#",
-            "#...#..S....#..E#",
-            "#...............#",
-            "#################",
-        },
-        new[]
-        {
-            "#################",
-            "#K.............E#",
-            "#..#.#.#.#.#.#..#",
-            "#..#N#.#N#.#N#..#",
-            "#..#.#.#.#.#.#..#",
-            "#...............#",
-            "#..#.#.#.#.#.#..#",
-            "#..#.#N#.#N#.#..#",
-            "#..#.#.#.#.#.#..#",
-            "#...............#",
-            "#..#.#.#.#.#.#..#",
-            "#..#N#.#N#.#N#..#",
-            "#..#.#.#.#.#.#..#",
-            "#.......S.......#",
-            "#################",
-        },
-        new[]
-        {
-            "#################",
-            "#E.....N........#",
-            "#..~~~...~~~~~..#",
-            "#..~~~...~~~~~..#",
-            "#..~~~...~~~~~..#",
-            "#..~~~.N.~~~~~..#",
-            "#...............#",
-            "#..~~~~....~~~..#",
-            "#..~~~~.N..~~~..#",
-            "#..~~~~....~~~..#",
-            "#..~~~~....~~~..#",
-            "#..N............#",
-            "#.....S.~~~~~.K.#",
-            "#.......~~~~~...#",
-            "#################",
-        },
-        new[]
-        {
-            "#################",
-            "#...K.#...#.....#",
-            "#.N...#...#...N.#",
-            "#...............#",
-            "#..###.....###..#",
-            "#..#...N.N...#..#",
-            "#...............#",
-            "##....##.##....##",
-            "#...............#",
-            "#..#...N.N...#..#",
-            "#..###.....###..#",
-            "#...............#",
-            "#.N...#...#...N.#",
-            "#E....#.S.#.....#",
-            "#################",
-        },
-        new[]
-        {
-            "     #######     ",
-            "   ###.....###   ",
-            "  ##...NE....##  ",
-            " ##..###.###..## ",
-            "##....#...#....##",
-            "#....##...##....#",
-            "#..N.....N...N..#",
-            "#......#.#......#",
-            "#..N...#K#...N..#",
-            "#......#.#......#",
-            "##....##.##....##",
-            " ##..###.###..## ",
-            "  ##.........##  ",
-            "   ###..S..###   ",
-            "     #######     ",
-        },
-    };
 
     static readonly Color32[] Floors =
     {
@@ -138,11 +44,34 @@ public static class MidnightWingBuilder
             !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
         if (!AssetDatabase.IsValidFolder(AssetFolder)) AssetDatabase.CreateFolder("Assets/Midnight", "WingAssets");
         MidnightWingMaterials.Bake(AssetFolder);
-        for (int wing = 0; wing < Maps.Length; wing++)
+        for (int wing = 0; wing < WingCount; wing++)
             BuildWing(wing);
         AssetDatabase.SaveAssets();
         EditorSceneManager.OpenScene("Assets/Scenes/Chapter6.unity");
         Debug.Log("MIDNIGHT WINGS BUILT: five authored layouts and NavMeshes.");
+    }
+
+    [MenuItem("Tools/The Last Midnight/Rebuild Chapter 6 house")]
+    static void BuildChapterSixHouse()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode ||
+            !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+        MidnightWingMaterials.Bake(AssetFolder);
+        BuildWing(0);
+        AssetDatabase.SaveAssets();
+        Debug.Log("CHAPTER 6 HOUSE BUILT");
+    }
+
+    [MenuItem("Tools/The Last Midnight/Rebuild Chapters 7–10")]
+    static void BuildRemainingHouseWings()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode ||
+            !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+        MidnightWingMaterials.Bake(AssetFolder);
+        for (int wing = 1; wing < WingCount; wing++) BuildWing(wing);
+        AssetDatabase.SaveAssets();
+        EditorSceneManager.OpenScene("Assets/Scenes/Chapter7.unity");
+        Debug.Log("CHAPTERS 7–10 HOUSE WINGS BUILT");
     }
 
     static void BuildWing(int wing)
@@ -194,48 +123,27 @@ public static class MidnightWingBuilder
         MakeLight(lighting, "Directional moonlight", new Vector3(0, 8, 0), Color.Lerp(Color.white, Accents[wing], .18f), .91f, 0);
 
         var tileCenters = new List<Vector3>();
-        Vector3 start = default;
-        Vector3 seal = default;
-        Vector3 exit = default;
-        var map = Maps[wing];
-        for (int row = 0; row < map.Length; row++)
-        for (int column = 0; column < map[row].Length; column++)
+        Vector3 start;
+        Vector3 seal;
+        Vector3 exit;
+        Vector3[] hiding;
+        if (wing == 0)
         {
-            char tile = map[row][column];
-            if (tile == ' ') continue;
-            var position = new Vector3((column - 8) * Cell, 0, (7 - row) * Cell);
-            if (tile == '#')
-            {
-                MakeWall(wing, map, row, column, position, structure, ornament, wall, panel, accent, dark);
-                continue;
-            }
-            if (tile == '~')
-            {
-                Box(ornament, "Floodwater", position + Vector3.down * .27f, new Vector3(Cell, .04f, Cell), water, false);
-                MakeRails(map, row, column, position, structure, accent);
-                continue;
-            }
-
-            tileCenters.Add(position);
-            Box(structure, wing == 2 ? "Oak catwalk deck" : "Continuous oak floor", position + Vector3.down * .10f,
-                new Vector3(Cell, .20f, Cell), floor);
-            if (wing == 2)
-                Box(ornament, "Grip plate", position + Vector3.up * .005f, new Vector3(.1f, .018f, 1.76f), dark, false);
-            if (tile == 'S') start = position;
-            if (tile == 'K') seal = position;
-            if (tile == 'E') exit = position;
-            if (tile == 'N' || tile == 'S' || tile == 'K' || tile == 'E')
-            {
-                MakeLight(lighting, "Landmark pool", position + Vector3.up * 2.6f, Accents[wing], tile == 'E' ? 2.8f : 1.65f, 5);
-                Box(ornament, tile == 'S' ? "Arrival inlay" : tile == 'K' ? "Seal inlay" : tile == 'E' ? "Exit inlay" : "Landmark inlay",
-                    position + Vector3.up * .01f, new Vector3(1.12f, .02f, 1.12f), accent, false);
-            }
-            if (tile == 'N') MakeLandmark(wing, ornament, position, wall, accent, dark);
-            if (tile == '.' && (row + column) % 3 != 1)
-                MakeDoorway(map, row, column, position, ornament, panel, dark);
-            if (tile == 'N' && wing != 2 && Directions.All(direction => Walkable(map, row + direction.y, column + direction.x)))
-                Box(structure, "Solid wardrobe cover", position + new Vector3(-.56f, .82f, -.50f),
-                    new Vector3(.72f, 1.64f, .47f), panel);
+            BuildNurseryHouse(art, structure, ornament, lighting, floor, wall, panel, accent, dark, tileCenters);
+            start = new Vector3(0, 0, -9.4f);
+            seal = new Vector3(0, 0, 9.9f);
+            exit = new Vector3(1.85f, 0, -10.8f);
+            hiding = new[] { new Vector3(-10.35f, 0, 2.6f), new Vector3(10.35f, 0, 2.6f) };
+        }
+        else
+        {
+            var house = new EstateHouse(structure, ornament, lighting, floor, wall, panel, accent, dark, water, tileCenters);
+            BuildEstateWing(wing, house);
+            DressEstateWing(wing, art);
+            start = house.Start;
+            seal = house.Seal;
+            exit = house.Exit;
+            hiding = house.Hiding.ToArray();
         }
 
         Physics.SyncTransforms();
@@ -263,111 +171,16 @@ public static class MidnightWingBuilder
         PrefabUtility.RecordPrefabInstancePropertyModifications(game.player.transform);
         game.authoredSeal = Marker(ornament, "Seal position", sealOnMesh);
         game.authoredExit = Marker(ornament, "Exit position", exitOnMesh);
+        game.authoredHideSpots = hiding.Select((position, index) =>
+        {
+            var spot = Sample(position);
+            if (!Reachable(spot)) throw new InvalidOperationException("Hiding space has no route in " + scene.name);
+            return Marker(ornament, "Hiding place " + (index + 1), spot);
+        }).ToArray();
         EditorUtility.SetDirty(game);
         EditorSceneManager.MarkSceneDirty(scene);
         if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("Could not save " + scene.name);
         Debug.Log($"WING PASS {scene.name}: {game.points.Length} reachable points, distinct seal and exit.");
-    }
-
-    static bool Walkable(string[] map, int row, int column) =>
-        row >= 0 && row < map.Length && column >= 0 && column < map[row].Length && "#~ ".IndexOf(map[row][column]) < 0;
-
-    static void MakeWall(int wing, string[] map, int row, int column, Vector3 point, Transform structure,
-        Transform ornament, Material wall, Material panel, Material accent, Material dark)
-    {
-        float height = wing == 4 ? 3.4f : 3.05f;
-        Box(structure, wing == 1 ? "Archive partition" : wing == 4 ? "Tower stonework" : "Full-height cracked masonry",
-            point + Vector3.up * height / 2, new Vector3(Cell, height, Cell), wall);
-        if (wing == 2 || wing == 4)
-            Box(ornament, "Capstone", point + Vector3.up * (height + .06f), new Vector3(1.96f, .12f, 1.96f), dark, false);
-
-        if ((row + column) % (wing == 1 ? 2 : 3) != 0) return;
-        foreach (var direction in Directions)
-        {
-            if (!Walkable(map, row + direction.y, column + direction.x)) continue;
-            var offset = new Vector3(direction.x, 0, -direction.y);
-            var facing = Quaternion.LookRotation(offset);
-            var face = point + offset * (Cell / 2 + .018f);
-            Box(ornament, "Oak wainscot", face + Vector3.up * .50f,
-                new Vector3(1.97f, .95f, .05f), panel, false, facing);
-            Box(ornament, "Dado rail", face + Vector3.up * .99f,
-                new Vector3(1.97f, .075f, .09f), dark, false, facing);
-            if (wing == 1)
-            {
-                for (int shelf = 0; shelf < 3; shelf++)
-                {
-                    Box(ornament, "Shelf edge", face + Vector3.up * (1.13f + shelf * .49f), new Vector3(1.76f, .07f, .10f), panel, false, facing);
-                    Box(ornament, "Book spines", face + Vector3.up * (1.32f + shelf * .49f), new Vector3(1.46f, .30f, .06f),
-                        shelf == 1 ? accent : dark, false, facing);
-                }
-            }
-            else if (wing == 3)
-            {
-                Box(ornament, "Gilded portrait frame", face + Vector3.up * 1.81f, new Vector3(.80f, .83f, .08f), accent, false, facing);
-                Box(ornament, "Portrait silhouette", face + offset * .05f + Vector3.up * 1.81f, new Vector3(.67f, .69f, .06f), dark, false, facing);
-            }
-            else
-                Box(ornament, wing == 0 ? "Copper wainscot" : "Architectural band",
-                    face + Vector3.up * 1.20f, new Vector3(1.76f, .11f, .08f), accent, false, facing);
-        }
-    }
-
-    static readonly Vector2Int[] Directions = { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right };
-
-    static void MakeDoorway(string[] map, int row, int column, Vector3 point, Transform ornament, Material wood, Material metal)
-    {
-        bool east = Walkable(map, row, column + 1), west = Walkable(map, row, column - 1);
-        bool north = Walkable(map, row - 1, column), south = Walkable(map, row + 1, column);
-        bool horizontal = east && west && !north && !south;
-        bool vertical = north && south && !east && !west;
-        if (!horizontal && !vertical) return;
-
-        var rotation = horizontal ? Quaternion.Euler(0, 90, 0) : Quaternion.identity;
-        foreach (float side in new[] { -.87f, .87f })
-            Box(ornament, "Carved oak door jamb", point + Vector3.up * 1.18f + rotation * Vector3.right * side,
-                new Vector3(.15f, 2.36f, .20f), wood, false, rotation);
-        Box(ornament, "Oak lintel", point + Vector3.up * 2.38f, new Vector3(1.91f, .17f, .22f), wood, false, rotation);
-        Box(ornament, "Worn threshold", point + Vector3.up * .013f, new Vector3(1.73f, .023f, .18f), metal, false, rotation);
-    }
-
-    static void MakeRails(string[] map, int row, int column, Vector3 point, Transform structure, Material accent)
-    {
-        foreach (var direction in Directions)
-        {
-            if (!Walkable(map, row + direction.y, column + direction.x)) continue;
-            var offset = new Vector3(direction.x, 0, -direction.y);
-            Box(structure, "Catwalk guardrail", point + offset * .96f + Vector3.up * .39f,
-                new Vector3(2, .78f, .12f), accent, true, Quaternion.LookRotation(offset));
-        }
-    }
-
-    static void MakeLandmark(int wing, Transform parent, Vector3 position, Material wall, Material accent, Material dark)
-    {
-        var location = position + new Vector3(.55f, 0, .55f);
-        switch (wing)
-        {
-            case 0:
-                Box(parent, PropNames[wing], location + Vector3.up * .24f, new Vector3(.75f, .48f, .62f), wall, false);
-                Box(parent, "Toy-chest lid", location + Vector3.up * .51f, new Vector3(.82f, .08f, .67f), accent, false);
-                break;
-            case 1:
-            case 3:
-                Box(parent, PropNames[wing], location + Vector3.up * .37f, new Vector3(.55f, .74f, .55f), dark, false);
-                Box(parent, wing == 1 ? "Open ledger" : "Portrait plaque", location + Vector3.up * .79f,
-                    new Vector3(.57f, .10f, .45f), accent, false, Quaternion.Euler(17, 0, 0));
-                break;
-            case 2:
-            case 4:
-                Box(parent, PropNames[wing], location + Vector3.up * .52f, new Vector3(.63f, 1.04f, .63f), wall, false);
-                var drum = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                drum.name = wing == 2 ? "Pressure valve" : "Bronze bell";
-                drum.transform.SetParent(parent, false);
-                drum.transform.position = location + Vector3.up * 1.09f;
-                drum.transform.localScale = new Vector3(.57f, .28f, .57f);
-                drum.GetComponent<Renderer>().sharedMaterial = accent;
-                Object.DestroyImmediate(drum.GetComponent<Collider>());
-                break;
-        }
     }
 
     static Transform Marker(Transform parent, string name, Vector3 position)

@@ -100,6 +100,9 @@ public partial class MidnightGame
             Check(NavMesh.CalculatePath(spawn, site.root.position, -1, path) && path.status == NavMeshPathStatus.PathComplete, "Path " + site.item.description + " " + site.root.position);
         }
         Check(foes.Count(enemy => !enemy.statue) == GhostCount, "Active ghost count " + GhostCount);
+        var patrolGhost = foes.First(enemy => !enemy.statue && !enemy.hunter);
+        Check(patrolGhost.HearsFootsteps(7, 6) == TighterPatrols && !patrolGhost.HearsFootsteps(7, .48f),
+            "Late patrols hear sprinting farther, not creeping");
         foreach (var enemy in foes) Check(enemy.GetComponentsInChildren<Renderer>().Length > 0 && (enemy.statue || enemy.GetComponent<NavMeshAgent>().isOnNavMesh), "Enemy " + enemy.name);
         void Use(string id)
         {

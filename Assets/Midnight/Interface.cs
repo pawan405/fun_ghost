@@ -48,6 +48,7 @@ public partial class MidnightGame
             if (notice > 0) { Panel(260, 485, 760, 62, ink); Label(toast, 264, 486, 752, 21, true, true); }
             if (EscapeRun) Label(Mathf.CeilToInt(save.remaining) + " s", 1030, 30, 180, 40, true, true);
             if (!Got("Torch") && chapter == 0) Label("WASD   Move     Shift   Run     Ctrl   Creep     E   Use     H   Hint", 535, 641, 715, 18, true);
+            else if (TighterPatrols) Label("Ctrl   Creep      F   Light      J   Journal      H   Hint", 695, 641, 555, 16, true);
             else Label("Tab   Inventory      J   Journal      H   Hint      Esc   Pause", 695, 641, 555, 16, true);
             if (Input.GetKey(KeyCode.H)) Hint();
             if (elapsed < 3)

@@ -13,7 +13,7 @@ public class Watcher : MonoBehaviour
     Transform apparition;
     Vector3 baseline;
     Vector3 a, b, last;
-    float next, deadline, rest;
+    float next, deadline, rest, patrolPauseUntil;
     bool going, witness;
     public void Setup(MidnightGame g, int model, Vector3 end)
     {
@@ -39,6 +39,13 @@ public class Watcher : MonoBehaviour
         if (statue || state == State.Chase) return;
         state = State.Investigate; last = point; alert = Mathf.Max(alert, .42f); deadline = Time.time + 6;
     }
+
+    internal bool HearsFootsteps(float distance, float noise)
+    {
+        float radius = noise * (hunter ? 1.45f : 1);
+        if (game.TighterPatrols && noise > 5) radius += 1.25f;
+        return distance < radius;
+    }
     void Update()
     {
         float t = Time.time;
@@ -49,10 +56,11 @@ public class Watcher : MonoBehaviour
         next = t + .14f;
         Vector3 delta = game.P - transform.position;
         float d = delta.magnitude;
-        bool clear = !game.Safe && d < 9 && game.Clear(transform.position, game.P);
+        bool harder = game.TighterPatrols;
+        bool clear = !game.Safe && d < (harder ? 10 : 9) && game.Clear(transform.position, game.P);
         if (!game.Hidden) witness = false;
         bool sneaking = !game.Lit && game.Noise > 0 && game.Noise < 1;
-        float range = game.Lit ? 8f : sneaking && state != State.Chase ? 4f : 6f;
+        float range = game.Lit ? (harder ? 8.65f : 8f) : sneaking && state != State.Chase ? 4f : 6f;
         bool sight = clear && ((game.Hidden && witness) || (!game.Hidden && d < range && (d < 1.45f || Vector3.Dot(transform.forward, delta.normalized) > .52f)));
         if (sight && !game.Hidden) witness = true;
         if (game.Hidden && clear && d < 2 && hunter) sight = true;
@@ -60,7 +68,7 @@ public class Watcher : MonoBehaviour
         if (sight)
         {
             last = game.P;
-            float visibility = game.Noise > 5 ? 1.22f : sneaking ? .72f : 1f;
+            float visibility = game.Noise > 5 ? (harder ? 1.34f : 1.22f) : sneaking ? .72f : 1f;
             alert = Mathf.Min(1, alert + .14f * detection * (hunter ? 1.4f : 1) * visibility);
             if (state != State.Chase)
             {
@@ -76,7 +84,7 @@ public class Watcher : MonoBehaviour
         {
             alert = Mathf.Max(0, alert - .052f);
             if (state == State.Suspicious) Hear(last);
-            if (clear && d < game.Noise * (hunter ? 1.45f : 1)) Hear(game.P);
+            if (clear && !game.Hidden && HearsFootsteps(d, game.Noise)) Hear(game.P);
         }
         if (state == State.Chase && t > deadline) { rest = t + 3; alert = 0; state = State.ReturnToPatrol; }
         if (statue) { transform.rotation = Quaternion.Euler(0, Quaternion.LookRotation(b - a).eulerAngles.y + 65 * Mathf.Sin(t * .66f), 0); return; }
@@ -84,7 +92,7 @@ public class Watcher : MonoBehaviour
         agent.speed = Mathf.Min(4.15f,
             (state == State.Chase ? 2.7f + .12f * game.chapter : state == State.Patrol ? 1.05f + .11f * game.chapter : 1.85f) *
             (hunter ? 1.16f : 1));
-        agent.isStopped = state == State.Suspicious;
+        agent.isStopped = state == State.Suspicious || harder && state == State.Patrol && t < patrolPauseUntil;
         if (state == State.Suspicious) return;
         if (state == State.Chase || state == State.Investigate)
         {
@@ -103,7 +111,22 @@ public class Watcher : MonoBehaviour
         else
         {
             var dest = going ? a : b;
-            if (Vector3.Distance(dest, transform.position) < .8f) going = !going;
+            if (harder && t < patrolPauseUntil)
+            {
+                transform.Rotate(0, 17, 0);
+                return;
+            }
+            if (Vector3.Distance(dest, transform.position) < .8f)
+            {
+                going = !going;
+                if (harder)
+                {
+                    patrolPauseUntil = t + .75f;
+                    agent.isStopped = true;
+                    state = State.Patrol;
+                    return;
+                }
+            }
             agent.SetDestination(going ? a : b); state = State.Patrol;
         }
     }
@@ -111,10 +134,33 @@ public class Watcher : MonoBehaviour
 public partial class MidnightGame
 {
     static readonly int[] GhostModels = { 0, 1, 2, 0, 3, 1 };
+    static readonly (Vector2 start, Vector2 end)[][] EstatePatrols =
+    {
+        new[] { Route(-7,-8,-2,-7), Route(-7,1,-2,-1), Route(-8,8,0,8), Route(8,-8,2,-6), Route(8,1,2,2), Route(8,8,1,9) },
+        new[] { Route(-11,1,-7,5), Route(-9,7,-3,3), Route(0,7,0,-5), Route(10,-7,3,-6), Route(12,0,4,1), Route(6,7,11,8) },
+        new[] { Route(-8,-8,-8,-4), Route(-8,1,-6,4), Route(-8,8,-5,6), Route(8,2,8,-3), Route(9,7,5,8), Route(-4,1,4,1) },
+        new[] { Route(-9,-5,-9,6), Route(-9,8,-3,9), Route(-3,-3,4,2), Route(10,-8,6,-7), Route(10,1,10,5), Route(8,8,12,9) },
+        new[] { Route(-8,-6,-8,-1), Route(1,-5,0,-.5f), Route(-8,2,-2,2), Route(9,1,4,2), Route(-2,8,2,10), Route(9,8,7,5) }
+    };
+
+    static (Vector2 start, Vector2 end) Route(float startX, float startZ, float endX, float endZ) =>
+        (new Vector2(startX, startZ), new Vector2(endX, endZ));
+
     int GhostCount => chapter < 5 ? 5 : 6;
+    internal bool TighterPatrols => chapter >= 6;
+    float nextReinforcement;
 
     void PopulateGhosts()
     {
+        if (chapter >= 5)
+        {
+            var routes = EstatePatrols[chapter - 5];
+            for (int slot = 0; slot < routes.Length; slot++)
+                Spawn(GhostModels[slot], At(routes[slot].start.x, routes[slot].start.y),
+                    At(routes[slot].end.x, routes[slot].end.y), slot);
+            return;
+        }
+
         var anchors = new[] { At(11, -8), At(-11, -8), At(-11, 9), At(10, 10), At(0, 7), At(4, -5) };
         for (int slot = 0; slot < GhostCount; slot++)
         {
@@ -164,6 +210,17 @@ public partial class MidnightGame
     {
         Play(4);
         if (source.statue) foreach (var enemy in foes) if (Vector3.Distance(enemy.transform.position, source.transform.position) < 10) enemy.Hear(P);
+        if (!TighterPatrols || source.statue || Time.time < nextReinforcement) return;
+
+        var position = source.transform.position;
+        var backup = foes.Where(enemy => enemy != source && !enemy.statue &&
+                (enemy.state == Watcher.State.Idle || enemy.state == Watcher.State.Patrol || enemy.state == Watcher.State.ReturnToPatrol) &&
+                (enemy.transform.position - position).sqrMagnitude < 36)
+            .OrderBy(enemy => (enemy.transform.position - position).sqrMagnitude)
+            .FirstOrDefault(enemy => Clear(position, enemy.transform.position));
+        if (!backup) return;
+        nextReinforcement = Time.time + 8;
+        backup.Hear(P);
     }
     public void Caught() { page = "Caught"; Play(2); elapsed = 0; }
 }

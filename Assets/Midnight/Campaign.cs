@@ -191,7 +191,8 @@ public partial class MidnightGame
     {
         var available = reachablePoints.Where(point => Vector3.Distance(point, spawn) > 1.65f &&
             (!authoredSeal || Vector3.Distance(point, authoredSeal.position) > 1.5f) &&
-            (!authoredExit || Vector3.Distance(point, authoredExit.position) > 1.5f))
+            (!authoredExit || Vector3.Distance(point, authoredExit.position) > 1.5f) &&
+            (authoredHideSpots == null || authoredHideSpots.All(spot => !spot || Vector3.Distance(point, spot.position) > 1.5f)))
             .OrderBy(point => (near - point).sqrMagnitude).ToArray();
         foreach (float spacing in new[] { 2.15f, 1.65f, 1.25f })
             foreach (var point in available)
@@ -244,12 +245,24 @@ public partial class MidnightGame
         }, marker: authoredSeal);
         Add("Memory", "Read a lost page", 11, At(-11, 9), () => Take("Memory", History[chapter]));
         Add("Cell", "Take battery", 17, At(2, -6), () => { save.battery = 100; Take("Cell", "Light recharged"); });
-        Add("Hide", "Hide in wardrobe", 6, At(0, 0), () => { closet = focus; lamp.enabled = false; Play(4); }, true);
-        Add("Hide", "Hide in wardrobe", 6, At(7, 2), () => { closet = focus; lamp.enabled = false; Play(4); }, true);
-        var exit = Add("Exit", Finale ? "Open the final exit" : practice ? "Open practice exit" : "Open exit door",
+        if (authoredHideSpots != null && authoredHideSpots.Length > 0)
+        {
+            foreach (var spot in authoredHideSpots) AddWardrobe(spot.position, spot);
+        }
+        else
+        {
+            AddWardrobe(At(0, 0));
+            AddWardrobe(At(7, 2));
+        }
+        var exit = Add("Exit", Finale ? "Open the final exit" : practice ? "Open practice exit" : chapter == 5 ? "Open the front door" : "Open exit door",
             14, chapter >= 5 ? ExtraTrial.Exit : chapter == 4 ? spawn : At(-6, 7), UseExit, true, authoredExit);
         CreateExitArch(exit.root);
         PopulateGhosts();
+    }
+
+    void AddWardrobe(Vector3 position, Transform marker = null)
+    {
+        Add("Hide", "Hide in wardrobe", 6, position, () => { closet = focus; lamp.enabled = false; Play(4); }, true, marker);
     }
 
     void UseExit()
