@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: 95137e6233170a94e902d345395f564c
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 9100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 423316
+  packageName: Snowmen Creatures Lite
+  packageVersion: 1.0
+  assetPath: Assets/Snowman Creature Lite/Animation/Snowman.controller
+  uploadId: 1035008
